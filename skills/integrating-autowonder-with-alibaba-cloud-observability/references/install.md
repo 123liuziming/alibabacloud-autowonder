@@ -5,6 +5,12 @@ AutoWonder instrumentation and open-source Pilot. Use approved releases.
 Public downloads can lag the reference changes, so use the corresponding
 release instructions for artifact paths and JVM options.
 
+Upgrade the executor's Pilot collector and hooks before rolling out the Java
+agent. Each dispatch supplies its parent in `TRACEPARENT` and merges task
+fields into `LOONGSUITE_PILOT_SPAN_ATTRIBUTES` as JSON. This preserves commas
+in names and the order of reference arrays. Pilot still accepts existing
+`key=value,key=value` callers. Never set these variables globally.
+
 ## Control plane on ECS
 
 The standard [systemd unit](../../deploying-autowonder-on-alibaba-cloud/assets/systemd/autowonder.service)
@@ -103,7 +109,7 @@ pre-release, fetch the public [Pilot change](https://github.com/alibaba/loongsui
 into a clean checkout, verify its commit against the approved hash, then
 build that exact commit. Verify the archive
 includes the matching hooks and collector, including
-`assets/hooks/shared/task-context.mjs`, `assets/hooks/shared/qoder-startup.mjs`
+`assets/hooks/shared/resource-context.mjs`, `assets/hooks/shared/qoder-startup.mjs`
 and `dist/index.js` for the reference build. Confirm the installed files
 match after activation. Use the corresponding installer
 with `--package-url` pointing at a verified private distribution instead of

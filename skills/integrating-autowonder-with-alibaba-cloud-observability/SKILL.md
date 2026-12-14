@@ -45,8 +45,8 @@ installation. Keep the raw response out of the conversation.
 
 Install the Java agent with AutoWonder dispatch tracing and the open-source
 LoongSuite Pilot with Qoder CLI tracing together. Use a Runtime supporting
-`AGENT_ENVIRONMENT_VARIABLES_V1` and a Pilot release with
-`LOONGSUITE_PILOT_TASK_CONTEXT` and upstream linking
+`AGENT_ENVIRONMENT_VARIABLES_V1` and a Pilot release that supports upstream
+linking and JSON in `LOONGSUITE_PILOT_SPAN_ATTRIBUTES`
 ([reference change](https://github.com/alibaba/loongsuite-pilot/pull/771)).
 
 ## 3. Apply only the approved changes
@@ -60,7 +60,9 @@ because a plan was requested.
 
 Follow [Installation and rollback](references/install.md).
 Use the existing deployment's Cloud Assistant and secret distribution procedures
-for ECS. Install Pilot under the executor identity. Apply a canary first, then each remaining node individually.
+for ECS. Install or upgrade Pilot and its hooks under the executor identity
+before enabling the Java agent. Apply a canary first, then each remaining
+node individually.
 Keep credentials out of Git, manifests, shell history, process arguments,
 Cloud Assistant content/output and evidence. Preserve existing agents and settings.
 Use distinct service names for the control plane and CLI in one workspace.
@@ -83,7 +85,7 @@ trace and compare raw span IDs and attributes.
 - On retries, use `autowonder.dispatch.id` to pick the successful attempt.
   If CLI spans are missing, check the executor's Pilot process and Qoder Stop
   hook. If traces split, check upstream linking and the presence of
-  `TRACEPARENT` and `LOONGSUITE_PILOT_TASK_CONTEXT` on that assignment.
+  `TRACEPARENT` and `LOONGSUITE_PILOT_SPAN_ATTRIBUTES` on that assignment.
   Never print their values.
 
 Report component versions, rollout scope, CMS region/workspace,

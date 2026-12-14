@@ -70,9 +70,10 @@ to integrate the control plane and executors with CloudMonitor 2.0. Example prom
 ```text
 Use skills/integrating-autowonder-with-alibaba-cloud-observability/SKILL.md for my existing
 AutoWonder deployment. Resolve the deployment manifest and CMS reporting
-endpoints. Plan the Java agent and LoongSuite Pilot installation, including
-restart impact. After approval, roll out one node at a time and verify a
-real, authorized Qoder CLI task from queue to model call in one trace.
+endpoints. Plan the installation of Java agent 5.3.0-autowonder and open-source
+LoongSuite Pilot, including restart impact. After approval, roll out one node
+at a time and verify a real, authorized Qoder CLI task from queue to model
+call in one trace.
 ```
 
 ## Collaboration Model

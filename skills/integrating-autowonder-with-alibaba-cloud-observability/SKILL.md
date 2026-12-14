@@ -43,8 +43,14 @@ The response includes a LicenseKey. Use `jq` to show only non-secret fields
 during discovery and write credentials directly to protected files during
 installation. Keep the raw response out of the conversation.
 
-Install the Java agent with AutoWonder dispatch tracing and the open-source
-LoongSuite Pilot with Qoder CLI tracing together. Use a Runtime supporting
+The control plane requires **Java agent `5.3.0-autowonder`**
+([download ArmsAgent.zip](https://arms-apm-cn-beijing.oss-cn-beijing.aliyuncs.com/5.3.0-autowonder/ArmsAgent.zip)).
+This build includes AutoWonder dispatch tracing. If the package is unavailable,
+report the missing version and wait for publication. Do not substitute the
+default agent from the CMS wizard. The download region is independent of the
+CMS workspace region.
+
+Install open-source LoongSuite Pilot for Qoder CLI tracing. Use a Runtime supporting
 `AGENT_ENVIRONMENT_VARIABLES_V1` and a Pilot release that supports upstream
 linking and JSON in `LOONGSUITE_PILOT_SPAN_ATTRIBUTES`
 ([reference change](https://github.com/alibaba/loongsuite-pilot/pull/771)).

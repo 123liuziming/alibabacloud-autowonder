@@ -1,9 +1,16 @@
 # Install and roll back
 
-Use the [CMS settings](endpoints.md) to configure the Java agent with
-AutoWonder instrumentation and open-source Pilot. Use approved releases.
-Public downloads can lag the reference changes, so use the corresponding
-release instructions for artifact paths and JVM options.
+Use the [CMS settings](endpoints.md) to configure **Java agent
+`5.3.0-autowonder`** and open-source Pilot. The agent includes the
+AutoWonder module. Use the following OSS object for this version.
+
+```text
+http://arms-apm-cn-beijing.oss-cn-beijing.aliyuncs.com/5.3.0-autowonder/ArmsAgent.zip
+```
+
+[Download ArmsAgent.zip over HTTPS](https://arms-apm-cn-beijing.oss-cn-beijing.aliyuncs.com/5.3.0-autowonder/ArmsAgent.zip).
+If the package has not been published, stop before changing the deployment.
+Use the region returned by CMS for reporting regardless of the OSS bucket location.
 
 Upgrade the executor's Pilot collector and hooks before rolling out the Java
 agent. Each dispatch supplies its parent in `TRACEPARENT` and merges task
@@ -20,17 +27,18 @@ Verify the live unit and any overrides first. Keep additions outside the
 release symlink and the deployment-owned environment file. If the service
 is managed differently, apply equivalent settings through its owner.
 
-1. Install the Java 21 compatible distribution from the workspace wizard or
-   [Java onboarding guide](https://help.aliyun.com/zh/cms/cloudmonitor-2-0/manually-install-agent-for-java-applications).
-   The example puts the full distribution in `/opt/autowonder-observability/agent/`
-   and the accompanying extension at `/opt/autowonder-observability/autowonder.jar`.
-   Enable `-Dotel.instrumentation.autowonder.enabled=true`. Load each agent
-   and module once, following the distribution's packaging instructions.
+1. Extract the full `5.3.0-autowonder` distribution into a new directory.
+   The [configuration example](endpoints.md) uses
+   `/opt/autowonder-observability/agent/aliyun-java-agent.jar`. Adapt
+   `-javaagent` to the actual entry JAR path in the extracted package.
+   Keep `-Dotel.instrumentation.autowonder.enabled=true`. Remove any previous
+   standalone AutoWonder extension from the JVM options to avoid loading the
+   module twice. Preserve unrelated extensions.
 2. Keep code root-owned and readable by the service account. Respect
    `ProtectSystem=strict` and `ProtectHome=true`. Route agent logs to an
    approved writable directory under `/var/lib/autowonder` and configure rotation.
 3. Back up the files being changed, retaining owner, mode and absence. Merge
-   existing `JAVA_TOOL_OPTIONS`, extension lists and resource attributes into
+   existing `JAVA_TOOL_OPTIONS` and resource attributes into
    `control.env`. systemd does not expand shell references inside EnvironmentFile
    values. Keep the LicenseKey in `ARMS_LICENSE_KEY` and out of JVM options,
    which the JVM can echo.

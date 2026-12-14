@@ -99,8 +99,9 @@ for the hosts being configured. Repeat for executors with different routes.
 Use the private route when available. If the route is unclear, resolve it
 before writing files. Never fall back to public access automatically.
 Keep the response local to the shell, outside Git and logs. Adapt the example
-service names and paths to the deployment. Preserve existing JVM options
-and shared Pilot settings as described in [installation](install.md).
+service names and the `-javaagent` path to the unpacked `5.3.0-autowonder`
+distribution. Preserve unrelated JVM options and shared Pilot settings as
+described in [installation](install.md).
 
 ```bash
 set +x
@@ -120,7 +121,6 @@ jq -r '"ARMS_LICENSE_KEY=\(.entryPointInfo.authToken | @json)",
 cat >>"$private_root/control.env" <<EOF
 ARMS_APP_NAME=autowonder-control
 JAVA_TOOL_OPTIONS="-javaagent:/opt/autowonder-observability/agent/aliyun-java-agent.jar \
-  -Dotel.javaagent.extensions=/opt/autowonder-observability/autowonder.jar \
   -Dotel.instrumentation.autowonder.enabled=true \
   -Darms.workspace=$WORKSPACE \
   -Dprofiler.network.strategy=$JAVA_NETWORK \

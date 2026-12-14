@@ -1,7 +1,7 @@
 # Select the workspace and reporting networks
 
 Use a dedicated Bash session in this skill's directory on the operator's
-host with jq, Python 3.8+ and Alibaba Cloud CLI with CMS2 support
+host with jq and Alibaba Cloud CLI with CMS2 support
 (check `aliyun cms2 apm configuration get --help`).
 No cloud operator credentials belong on the executor.
 
@@ -43,37 +43,27 @@ Stop on repeated tokens or errors. Set `WORKSPACE` to the authorized
 `workspaceName` in the manifest region. If ambiguous, present the candidates
 for selection. The AutoWonder business workspace ID is separate.
 
-Read the endpoint with `cms:GetServiceObservability` permission. The response
-contains a **LicenseKey**. Always pipe it directly to the local configuration
-generator. Never use debug logging, `tee` or a raw response file.
-The example assumes private connectivity for the control plane and approved
-public HTTPS access for the executor. Adjust both networks to the actual hosts.
+For a discovery-only request, use `cms:GetServiceObservability` permission
+to show just the routing details. The full response includes a LicenseKey.
+Run the entire pipeline, with shell tracing and CLI debug disabled.
 
 ```bash
 aliyun --profile auto-wonder cms2 apm configuration get \
   --workspace "$WORKSPACE" --region "$REGION" -o json |
-  python3 scripts/prepare.py --region "$REGION" --workspace "$WORKSPACE" \
-    --java-network private --pilot-network public
+  jq -e '.data | {workspace, regionId, status,
+    endpoints: (.entryPointInfo | {project, privateDomain, publicDomain})}'
 ```
-
-Without `--output-dir`, `prepare.py` only prints a redacted preview.
-It checks the returned workspace, region, service status and domain.
-It makes no network requests.
 
 | Successful JSON response | Destination |
 | --- | --- |
-| `data.regionId`, `data.workspace` | Must match the intended region and workspace. Java uses `ARMS_REGION_ID` and `-Darms.workspace`. Pilot uses `cms.workspace`. |
+| `data.regionId`, `data.workspace` | Java uses `ARMS_REGION_ID` and `-Darms.workspace`. Pilot uses `cms.workspace`. |
 | `data.entryPointInfo.authToken` | Reporting LicenseKey for `ARMS_LICENSE_KEY` and Pilot `cms.licenseKey`. This is distinct from a cloud AccessKey and the Qoder login. |
 | `data.entryPointInfo.project` | Pilot `cms.project` for trace routing. Do not substitute the deployment's log project. |
 | `data.entryPointInfo.privateDomain` or `publicDomain` | Pilot HTTPS origin plus `/apm/trace/opentelemetry`. Pilot appends `/v1/traces` and sets `x-arms-license-key`, `x-arms-project` and `x-cms-workspace`. |
 
-Use private access only where the reporting process can resolve and reach
-the VPC endpoint. Confirm DNS, outbound access, proxy rules and certificate
-validation from each host. Java's native agent selects its collectors by
-region, workspace and network strategy. Do not set the Java collector to
-the Pilot OTLP URL. For a custom domain or PrivateLink, verify the exact
-approved endpoint, certificate and trace project before configuring manually.
-`prepare.py` accepts standard Alibaba Cloud domains only, with no public fallback.
+Use the workspace's trace project for both hosts. The Java agent selects
+its own collector using the region, workspace and network strategy. The
+Pilot OTLP URL is specific to Pilot.
 
 **Console path.** In CloudMonitor 2.0 select the intended workspace and open
 application monitoring's application onboarding page. Select Java or AI
@@ -92,30 +82,54 @@ workspace. Recheck until `Running` with a bounded wait (for example six
 checks ten seconds apart). If still pending, report it. Do not create a
 replacement workspace or treat an empty endpoint as success.
 
-## Prepare protected files after approval
+## Write both configurations after approval
 
-Set `ARTIFACTS` to the verified Java distribution directory described in
-[installation](install.md). `prepare.py` inspects the Java service registration
-and module class before writing either file. A missing module blocks staging.
-Choose a trusted private parent outside the repository, synced directories
-and deployment snapshot. Use a fresh child path (`prepare.py` creates it).
-Both files contain the reporting credential. Keep the networks used in the
-preview. Use `--control-name` and `--pilot-name` to override the defaults
-`autowonder-control` and `autowonder-qoder`.
+Use the same Bash session with `REGION` and `WORKSPACE` set. Run this block
+as one command group on the operator's host, outside Git. Keep the response
+in a local shell variable. Never export it or log the files.
+
+This example uses the Java agent and its AutoWonder extension on private
+ECS, and a dedicated Qoder executor with public HTTPS access. For a VPC
+executor use `privateDomain` in place of `publicDomain`. For public Java
+reporting use `PUBLIC` in place of `INTRANET`. Preserve existing JVM options
+and shared Pilot settings as described in [installation](install.md).
 
 ```bash
+set +x
+set -euo pipefail
 umask 077
 private_root=$(mktemp -d)
-aliyun --profile auto-wonder cms2 apm configuration get \
+aw_cms=$(aliyun --profile auto-wonder cms2 apm configuration get \
   --workspace "$WORKSPACE" --region "$REGION" -o json |
-  python3 scripts/prepare.py --region "$REGION" --workspace "$WORKSPACE" \
-    --java-network private --pilot-network public \
-    --artifacts "$ARTIFACTS" --output-dir "$private_root/reporting"
+  jq -ce '.data | select(.entryPointInfo.authToken | strings | length > 0)')
+
+jq -r '"ARMS_LICENSE_KEY=\(.entryPointInfo.authToken | @json)",
+       "ARMS_REGION_ID=\(.regionId)"' <<<"$aw_cms" >"$private_root/control.env"
+cat >>"$private_root/control.env" <<EOF
+ARMS_APP_NAME=autowonder-control
+JAVA_TOOL_OPTIONS="-javaagent:/opt/autowonder-observability/agent/aliyun-java-agent.jar \
+  -Dotel.javaagent.extensions=/opt/autowonder-observability/autowonder.jar \
+  -Dotel.instrumentation.autowonder.enabled=true \
+  -Darms.workspace=$WORKSPACE \
+  -Dprofiler.network.strategy=INTRANET \
+  -Dapsara.apm.collector.secure_transport_enabled=true \
+  -Dapsara.apm.collector.force_use_one_endpoint=true"
+EOF
+
+jq '{
+  serviceName: "autowonder-qoder", collectTrace: true, collectLog: false,
+  cms: {workspace, project: .entryPointInfo.project, licenseKey: .entryPointInfo.authToken,
+        endpoint: ("https://" + .entryPointInfo.publicDomain + "/apm/trace/opentelemetry")},
+  upstreamLink: {enabled: true},
+  otlpTrace: {captureMessageContent: false, debug: false},
+  agents: {qoder: {enabled: true, captureMessageContent: false},
+           "qoder-cli": {captureMessageContent: false}}
+}' <<<"$aw_cms" >"$private_root/pilot.patch.json"
+unset aw_cms
+printf 'Private configuration directory: %s\n' "$private_root"
 ```
 
-`prepare.py` stages `control.env` and `pilot.patch.json` with mode 0600
-in a mode 0700 directory. It never installs them or restarts services.
-Deliver only the needed file to each destination using approved secret
-transport. Do not pass contents through Cloud Assistant arguments, scripts,
-responses or signed links in reports. Follow the deployment skill's private
-transfer procedure and remove temporary objects after installation.
+Deliver `control.env` to the control plane and `pilot.patch.json` to the
+executor using the deployment skill's protected transfer procedure.
+Keep both files private (0600). Remove temporary copies after installation.
+Do not include their contents in Cloud Assistant arguments, output or reports.

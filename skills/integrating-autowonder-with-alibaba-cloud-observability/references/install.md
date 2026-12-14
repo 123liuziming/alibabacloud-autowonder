@@ -1,14 +1,9 @@
 # Install and roll back
 
-## Prepare both packages before rollout
-
-Acquire the Java agent distribution, the compatible AutoWonder instrumentation
-and the matching Pilot package from approved release channels. Verify pinned
-versions, integrity and Runtime support first. The generic downloads may lag
-the AutoWonder integration. Do not run unreviewed PR code on production data.
-Set `ARTIFACTS` to a private staging directory with the Java distribution
-under `agent/` and any companion JAR at `autowonder.jar`. The helper reads
-these archives without executing them. Use the same hashes for the rollout.
+Use the [CMS settings](endpoints.md) to configure the Java agent with
+AutoWonder instrumentation and open-source Pilot. Use approved releases.
+Public downloads can lag the reference changes, so use the corresponding
+release instructions for artifact paths and JVM options.
 
 ## Control plane on ECS
 
@@ -19,31 +14,20 @@ Verify the live unit and any overrides first. Keep additions outside the
 release symlink and the deployment-owned environment file. If the service
 is managed differently, apply equivalent settings through its owner.
 
-1. Use the [Java onboarding guide](https://help.aliyun.com/zh/cms/cloudmonitor-2-0/manually-install-agent-for-java-applications)
-   or the workspace's installation wizard for the approved Java 21 compatible
-   agent distribution. Verify its source, version and expected digest. On a
-   private ECS host use the approved regional intranet download or artifact
-   delivery mechanism. Keep the full distribution together. The helper assumes
-   its root is `/opt/autowonder-observability/agent` and its entry JAR is
-   `aliyun-java-agent.jar`. Adapt the protected file to the actual entry path.
-   Do not add a second agent if ARMS or OpenTelemetry already instruments the JVM.
-2. The generated configuration always enables
-   `-Dotel.instrumentation.autowonder.enabled=true`. If `extensionRequired` is
-   true, install the verified companion at
-   `/opt/autowonder-observability/autowonder.jar`. The helper sets
-   `-Dotel.javaagent.extensions` automatically. Avoid loading the same module
-   twice. Keep code root-owned and readable by the service account. Respect
+1. Install the Java 21 compatible distribution from the workspace wizard or
+   [Java onboarding guide](https://help.aliyun.com/zh/cms/cloudmonitor-2-0/manually-install-agent-for-java-applications).
+   The example puts the full distribution in `/opt/autowonder-observability/agent/`
+   and the accompanying extension at `/opt/autowonder-observability/autowonder.jar`.
+   Enable `-Dotel.instrumentation.autowonder.enabled=true`. Load each agent
+   and module once, following the distribution's packaging instructions.
+2. Keep code root-owned and readable by the service account. Respect
    `ProtectSystem=strict` and `ProtectHome=true`. Route agent logs to an
-   approved writable directory under `/var/lib/autowonder` using the chosen
-   version's logging configuration. Verify log rotation and free space.
-3. Back up only the files being changed, retaining owner, mode and absence.
-   Review `control.env` on the target through protected tooling. Merge any
-   existing `JAVA_TOOL_OPTIONS`, extension list, resource attributes and agent
-   flags before proceeding. systemd does not expand shell references inside
-   EnvironmentFile values. Never put a LicenseKey into JVM options (the JVM
-   can echo them). Verify that this agent supports `ARMS_LICENSE_KEY`,
-   `ARMS_REGION_ID`, `ARMS_APP_NAME` and the generated workspace, HTTPS and
-   network flags. Use the selected version's documented equivalents if needed.
+   approved writable directory under `/var/lib/autowonder` and configure rotation.
+3. Back up the files being changed, retaining owner, mode and absence. Merge
+   existing `JAVA_TOOL_OPTIONS`, extension lists and resource attributes into
+   `control.env`. systemd does not expand shell references inside EnvironmentFile
+   values. Keep the LicenseKey in `ARMS_LICENSE_KEY` and out of JVM options,
+   which the JVM can echo.
 4. Transfer the reviewed file to `/etc/autowonder/observability.env` as
    root:root 0600. Use a dedicated drop-in at
    `/etc/systemd/system/autowonder.service.d/90-observability.conf`.

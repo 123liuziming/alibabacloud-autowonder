@@ -28,36 +28,29 @@ Terraform, database schema, business SLS settings and executor credentials alone
   Qoder config directory** of the executor that launches the CLI. The executor
   may be a workstation or container outside the ECS VPC. Installing Pilot only
   on the operator's laptop misses those calls.
-- Record the running versions, any Java agents, the effective systemd unit,
+- Record the running versions, effective systemd unit,
   existing Pilot outputs, hooks, data directory and update policy. Inspect
   sensitive configuration locally and report only presence and conflicts.
-  Check network reachability from each reporting host separately.
 
-## 2. Resolve the endpoint and prepare the full installation
+## 2. Get the CMS reporting settings
 
-Install the Java agent with AutoWonder dispatch tracing **and** LoongSuite
-Pilot with Qoder CLI tracing as one integration. Do not ask which component
-to install. Check the Runtime advertises `AGENT_ENVIRONMENT_VARIABLES_V1`
-and Pilot supports `LOONGSUITE_PILOT_TASK_CONTEXT` and upstream linking.
-[Pilot PR #771](https://github.com/alibaba/loongsuite-pilot/pull/771) is
-the public reference for the task attributes and native startup spans.
-Check actual packages before changing either host. The local generator detects the
-AutoWonder Java module and includes its extension only if needed.
-If a required artifact is unavailable, name it, finish independent discovery
-and report the installation blocked. Never silently reduce coverage.
+Use the deployment account and region. Follow [the CLI examples](references/endpoints.md)
+to select the CMS workspace with `aliyun --profile auto-wonder cms2 workspace list`
+and fetch its reporting settings with `aliyun --profile auto-wonder cms2 apm configuration get`.
+The response includes a LicenseKey. Use `jq` to show only non-secret fields
+during discovery and write credentials directly to protected files during
+installation. Keep the raw response out of the conversation.
 
-Use [CMS discovery and credential handling](references/endpoints.md).
-Prefer the existing CMS workspace selected for this deployment. The application's
-SLS log project does not identify the CMS trace project. Use Alibaba Cloud CLI directly
-with `aliyun --profile auto-wonder cms2 workspace list` and
-`aliyun --profile auto-wonder cms2 apm configuration get` as shown in the
-linked commands. Always pipe the latter into `scripts/prepare.py`. It only
-renders a redacted preview unless a private output directory is specified.
+Install the Java agent with AutoWonder dispatch tracing and the open-source
+LoongSuite Pilot with Qoder CLI tracing together. Use a Runtime supporting
+`AGENT_ENVIRONMENT_VARIABLES_V1` and a Pilot release with
+`LOONGSUITE_PILOT_TASK_CONTEXT` and upstream linking
+([reference change](https://github.com/alibaba/loongsuite-pilot/pull/771)).
 
 ## 3. Apply only the approved changes
 
-Summarize affected machines, service names, network paths, package sources and
-hashes, data collected, any restart or downtime, potential ingestion charges
+Summarize affected machines, service names, network paths, package sources,
+data collected, any restart or downtime, potential ingestion charges
 and rollback plan. Obtain the operator's authorization for outstanding changes
 before applying them. Coordinate with active dispatches. Never start an
 upgrade, create a workspace, enable paid services or run a model task solely
@@ -88,7 +81,7 @@ trace and compare raw span IDs and attributes.
 - [Trace interpretation and troubleshooting](references/verify.md) covers
   queue retries, startup intervals, missing hooks and split traces.
 
-Report component versions and hashes, rollout scope, CMS region/workspace,
+Report component versions, rollout scope, CMS region/workspace,
 service names, sanitized task identifiers, evidence or precise missing checks,
 rollback location and outstanding gaps. Remove short-lived staging materials
 after distribution. Keep only approved protected backups. Do not include

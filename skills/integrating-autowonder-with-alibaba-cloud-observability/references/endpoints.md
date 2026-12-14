@@ -19,9 +19,9 @@ set +x
 set -euo pipefail
 source ../deploying-autowonder-on-alibaba-cloud/scripts/lib.sh
 clear_alicloud_credentials
-REGION=$(jq -er 'select(.cloudProfile == "auto-wonder") | .region |
+DEPLOY_REGION=$(jq -er 'select(.cloudProfile == "auto-wonder") | .region |
   select(type == "string" and test("^[a-z][a-z0-9-]+$"))' "$MANIFEST")
-account=$(aliyun --profile auto-wonder sts GetCallerIdentity --region "$REGION" |
+account=$(aliyun --profile auto-wonder sts GetCallerIdentity --region "$DEPLOY_REGION" |
   jq -er '.AccountId | strings | select(test("^[0-9]+$"))')
 jq -e --arg id "$account" '(.accountUid | tostring) == $id' "$MANIFEST" >/dev/null ||
   { echo "Deployment account mismatch" >&2; exit 1; }
@@ -29,19 +29,22 @@ jq -e --arg id "$account" '(.accountUid | tostring) == $id' "$MANIFEST" >/dev/nu
 
 ## Read-only discovery
 
-If the CMS workspace is unknown, use the CLI directly to list candidates.
+Use the authorized CMS workspace and its own region. If either is unknown,
+list candidates without filtering by the deployment region. For a known
+workspace name, add `--workspace-list "$WORKSPACE"` to narrow the query.
 
 ```bash
-aliyun --profile auto-wonder cms2 workspace list --region "$REGION" -o json |
+aliyun --profile auto-wonder cms2 workspace list -o json |
   jq -e 'select(.success == true) | .data |
     {workspaces: [.workspaces[] | {workspaceName, regionId}], nextToken}'
 ```
 
 When `nextToken` is nonempty, repeat the list command with
 `--next-token "$NEXT_TOKEN"` before the pipe, using the returned token.
-Stop on repeated tokens or errors. Set `WORKSPACE` to the authorized
-`workspaceName` in the manifest region. If ambiguous, present the candidates
-for selection. The AutoWonder business workspace ID is separate.
+Stop on repeated tokens or errors. From the selected row set `WORKSPACE`
+to `workspaceName` and `CMS_REGION` to `regionId`. If ambiguous, present the
+candidates for selection. Keep the AutoWonder business workspace ID and
+`DEPLOY_REGION` separate from the CMS settings.
 
 For a discovery-only request, use `cms:GetServiceObservability` permission
 to show just the routing details. The full response includes a LicenseKey.
@@ -49,7 +52,7 @@ Run the entire pipeline, with shell tracing and CLI debug disabled.
 
 ```bash
 aliyun --profile auto-wonder cms2 apm configuration get \
-  --workspace "$WORKSPACE" --region "$REGION" -o json |
+  --workspace "${WORKSPACE:?}" --region "${CMS_REGION:?}" -o json |
   jq -e '.data | {workspace, regionId, status,
     endpoints: (.entryPointInfo | {project, privateDomain, publicDomain})}'
 ```
@@ -61,9 +64,9 @@ aliyun --profile auto-wonder cms2 apm configuration get \
 | `data.entryPointInfo.project` | Pilot `cms.project` for trace routing. Do not substitute the deployment's log project. |
 | `data.entryPointInfo.privateDomain` or `publicDomain` | Pilot HTTPS origin plus `/apm/trace/opentelemetry`. Pilot appends `/v1/traces` and sets `x-arms-license-key`, `x-arms-project` and `x-cms-workspace`. |
 
-Use the workspace's trace project for both hosts. The Java agent selects
-its own collector using the region, workspace and network strategy. The
-Pilot OTLP URL is specific to Pilot.
+The Java agent selects its collector from the workspace, region and network
+strategy. Pilot uses the domain returned by CMS. Only the HTTPS scheme and
+OTLP path are common to standard CMS endpoints.
 
 **Console path.** In CloudMonitor 2.0 select the intended workspace and open
 application monitoring's application onboarding page. Select Java or AI
@@ -84,24 +87,33 @@ replacement workspace or treat an empty endpoint as success.
 
 ## Write both configurations after approval
 
-Use the same Bash session with `REGION` and `WORKSPACE` set. Run this block
-as one command group on the operator's host, outside Git. Keep the response
-in a local shell variable. Never export it or log the files.
+Determine each host's route to the selected workspace using its VPC
+connectivity and egress policy. Set these variables in the same Bash session
+for the hosts being configured. Repeat for executors with different routes.
 
-This example uses the Java agent and its AutoWonder extension on private
-ECS, and a dedicated Qoder executor with public HTTPS access. For a VPC
-executor use `privateDomain` in place of `publicDomain`. For public Java
-reporting use `PUBLIC` in place of `INTRANET`. Preserve existing JVM options
+| Variable | Private route to CMS | Approved public HTTPS route |
+| --- | --- | --- |
+| `JAVA_NETWORK` on the control plane | `INTRANET` | `PUBLIC` |
+| `PILOT_DOMAIN_FIELD` for the executor | `privateDomain` | `publicDomain` |
+
+Use the private route when available. If the route is unclear, resolve it
+before writing files. Never fall back to public access automatically.
+Keep the response local to the shell, outside Git and logs. Adapt the example
+service names and paths to the deployment. Preserve existing JVM options
 and shared Pilot settings as described in [installation](install.md).
 
 ```bash
 set +x
 set -euo pipefail
+case "$JAVA_NETWORK" in INTRANET|PUBLIC) ;; *) exit 1 ;; esac
+case "$PILOT_DOMAIN_FIELD" in privateDomain|publicDomain) ;; *) exit 1 ;; esac
 umask 077
-private_root=$(mktemp -d)
 aw_cms=$(aliyun --profile auto-wonder cms2 apm configuration get \
-  --workspace "$WORKSPACE" --region "$REGION" -o json |
-  jq -ce '.data | select(.entryPointInfo.authToken | strings | length > 0)')
+  --workspace "${WORKSPACE:?}" --region "${CMS_REGION:?}" -o json |
+  jq -ce --arg field "$PILOT_DOMAIN_FIELD" '.data |
+    select(.entryPointInfo.authToken | strings | length > 0) |
+    .pilotDomain = (.entryPointInfo[$field] | strings | select(length > 0))')
+private_root=$(mktemp -d)
 
 jq -r '"ARMS_LICENSE_KEY=\(.entryPointInfo.authToken | @json)",
        "ARMS_REGION_ID=\(.regionId)"' <<<"$aw_cms" >"$private_root/control.env"
@@ -111,15 +123,15 @@ JAVA_TOOL_OPTIONS="-javaagent:/opt/autowonder-observability/agent/aliyun-java-ag
   -Dotel.javaagent.extensions=/opt/autowonder-observability/autowonder.jar \
   -Dotel.instrumentation.autowonder.enabled=true \
   -Darms.workspace=$WORKSPACE \
-  -Dprofiler.network.strategy=INTRANET \
+  -Dprofiler.network.strategy=$JAVA_NETWORK \
   -Dapsara.apm.collector.secure_transport_enabled=true \
   -Dapsara.apm.collector.force_use_one_endpoint=true"
 EOF
 
-jq '{
+jq -e '{
   serviceName: "autowonder-qoder", collectTrace: true, collectLog: false,
   cms: {workspace, project: .entryPointInfo.project, licenseKey: .entryPointInfo.authToken,
-        endpoint: ("https://" + .entryPointInfo.publicDomain + "/apm/trace/opentelemetry")},
+        endpoint: ("https://" + .pilotDomain + "/apm/trace/opentelemetry")},
   upstreamLink: {enabled: true},
   otlpTrace: {captureMessageContent: false, debug: false},
   agents: {qoder: {enabled: true, captureMessageContent: false},

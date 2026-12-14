@@ -34,9 +34,11 @@ Terraform, database schema, business SLS settings and executor credentials alone
 
 ## 2. Get the CMS reporting settings
 
-Use the deployment account and region. Follow [the CLI examples](references/endpoints.md)
-to select the CMS workspace with `aliyun --profile auto-wonder cms2 workspace list`
-and fetch its reporting settings with `aliyun --profile auto-wonder cms2 apm configuration get`.
+Use the deployment account. Follow [the CLI examples](references/endpoints.md)
+to select the CMS workspace and its region with
+`aliyun --profile auto-wonder cms2 workspace list`. Query that region with
+`aliyun --profile auto-wonder cms2 apm configuration get`. Choose the reporting
+network separately for each host using its actual connectivity and policy.
 The response includes a LicenseKey. Use `jq` to show only non-secret fields
 during discovery and write credentials directly to protected files during
 installation. Keep the raw response out of the conversation.
@@ -78,8 +80,11 @@ trace and compare raw span IDs and attributes.
   `invoke_agent qoder-cli`, model/tool calls when present and matching
   `gen_ai.task.id`. A green health endpoint or identical task IDs alone do
   not prove trace continuity.
-- [Trace interpretation and troubleshooting](references/verify.md) covers
-  queue retries, startup intervals, missing hooks and split traces.
+- On retries, use `autowonder.dispatch.id` to pick the successful attempt.
+  If CLI spans are missing, check the executor's Pilot process and Qoder Stop
+  hook. If traces split, check upstream linking and the presence of
+  `TRACEPARENT` and `LOONGSUITE_PILOT_TASK_CONTEXT` on that assignment.
+  Never print their values.
 
 Report component versions, rollout scope, CMS region/workspace,
 service names, sanitized task identifiers, evidence or precise missing checks,

@@ -40,16 +40,18 @@ EnvironmentFile=/etc/autowonder/observability.env
 
 5. Use the deployment skill's [rolling procedure](../../deploying-autowonder-on-alibaba-cloud/references/upgrade-runbook.md)
    for traffic drain and re-entry. On the selected node, run via Cloud Assistant
-   and require terminal success. Allow a bounded startup interval. Stop on
+   and require terminal success. Set `HEALTH_URL` to the node's local
+   `/checkpreload.htm` URL using its configured listener and port. Stop on
    failure and restore the canary before touching another node.
 
 ```bash
 set -eu
+: "${HEALTH_URL:?Set the local AutoWonder health URL before restarting}"
 systemctl daemon-reload
 systemctl restart autowonder.service
 systemctl is-active --quiet autowonder.service
 for attempt in $(seq 1 30); do
-  if [ "$(curl -fsS --max-time 3 http://127.0.0.1:7001/checkpreload.htm)" = success ]; then
+  if [ "$(curl -fsS --max-time 3 "$HEALTH_URL")" = success ]; then
     exit 0
   fi
   sleep 2

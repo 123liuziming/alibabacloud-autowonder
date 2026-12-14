@@ -64,11 +64,11 @@ For more deployment details, see the [community runtime guide](docs/community/RE
 
 ### Alibaba Cloud observability
 
-After deployment, use the [observability skill](skills/connecting-autowonder-to-alibaba-cloud-observability/SKILL.md)
-to connect the control plane and executors to CloudMonitor 2.0. Example prompt:
+After deployment, use the [observability skill](skills/integrating-autowonder-with-alibaba-cloud-observability/SKILL.md)
+to integrate the control plane and executors with CloudMonitor 2.0. Example prompt:
 
 ```text
-Use skills/connecting-autowonder-to-alibaba-cloud-observability/SKILL.md for my existing
+Use skills/integrating-autowonder-with-alibaba-cloud-observability/SKILL.md for my existing
 AutoWonder deployment. Resolve the deployment manifest and CMS reporting
 endpoints. Plan the Java agent and LoongSuite Pilot installation, including
 restart impact. After approval, roll out one node at a time and verify a

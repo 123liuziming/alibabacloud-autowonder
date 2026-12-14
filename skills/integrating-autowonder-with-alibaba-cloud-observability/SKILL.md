@@ -1,9 +1,9 @@
 ---
-name: connecting-autowonder-to-alibaba-cloud-observability
-description: Connect an existing AutoWonder deployment to Alibaba Cloud CloudMonitor 2.0 (CMS / AgentLoop). Discover the reporting endpoint, instrument the Java control plane and executor-side Qoder CLI with LoongSuite Pilot, verify task traces or roll back. Use for AutoWonder 可观测接入、探针安装、接入点查询和链路串联.
+name: integrating-autowonder-with-alibaba-cloud-observability
+description: Integrate an existing AutoWonder deployment with Alibaba CloudMonitor 2.0 (CMS / AgentLoop). Discover the reporting endpoint, instrument the Java control plane and executor-side Qoder CLI with LoongSuite Pilot, verify task traces or roll back. Use for AutoWonder 可观测接入、探针安装、接入点查询和链路串联.
 ---
 
-# Connect AutoWonder to Alibaba Cloud observability
+# Integrate AutoWonder with Alibaba Cloud observability
 
 Start from the environment created by the [deployment skill](../deploying-autowonder-on-alibaba-cloud/SKILL.md).
 Resolve paths from this file. An operator may ask for a plan, endpoint discovery,
@@ -41,16 +41,18 @@ to install. Check the Runtime advertises `AGENT_ENVIRONMENT_VARIABLES_V1`
 and Pilot supports `LOONGSUITE_PILOT_TASK_CONTEXT` and upstream linking.
 [Pilot PR #771](https://github.com/alibaba/loongsuite-pilot/pull/771) is
 the public reference for the task attributes and native startup spans.
-Check actual packages before changing either host. The helper detects the
+Check actual packages before changing either host. The local generator detects the
 AutoWonder Java module and includes its extension only if needed.
 If a required artifact is unavailable, name it, finish independent discovery
 and report the installation blocked. Never silently reduce coverage.
 
 Use [CMS discovery and credential handling](references/endpoints.md).
 Prefer the existing CMS workspace selected for this deployment. The application's
-SLS log project does not identify the CMS trace project. The helper performs
-only read operations in the cloud. It prints a non-secret plan unless a new
-private staging directory is explicitly requested.
+SLS log project does not identify the CMS trace project. Use Alibaba Cloud CLI directly
+with `aliyun --profile auto-wonder cms2 workspace list` and
+`aliyun --profile auto-wonder cms2 apm configuration get` as shown in the
+linked commands. Always pipe the latter into `scripts/prepare.py`. It only
+renders a redacted preview unless a private output directory is specified.
 
 ## 3. Apply only the approved changes
 

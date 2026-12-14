@@ -3,6 +3,7 @@
 import json
 import os
 from pathlib import Path
+import re
 import subprocess
 import sys
 import tempfile
@@ -108,49 +109,55 @@ class Onboarding(unittest.TestCase):
                 self.assertFalse(self.out.exists())
             obj[key] = previous
 
-    def test_profile_account_check_and_pagination(self):
+    def test_documented_cli_commands(self):
+        # Exercise the exact Bash examples with a synthetic deployment and CLI.
+        guide = (ROOT / "references/endpoints.md").read_text()
+        setup, listing, preview, stage = re.findall(r"```bash\n(.*?)\n```", guide, re.S)
         manifest = self.base / "manifest.json"
         cfg = {"accountUid": "123", "cloudProfile": "auto-wonder", "region": "cn-test"}
-        manifest.write_text(json.dumps(cfg))
-        profile = self.base / "profile.json"
-        profile.write_text(json.dumps({"profiles": [{"name": "auto-wonder",
-            "access_key_id": "fixture", "access_key_secret": "never-print"}]}))
+        package(self.agent, "inst/", True)
         cli = self.base / "aliyun"
         cli.write_text("""#!/usr/bin/env python3
 import json, os, sys
-args = sys.argv
-assert args[args.index('--profile') + 1] == 'auto-wonder'
+args = sys.argv[1:]
+assert args[:2] == ['--profile', 'auto-wonder']
 assert args[args.index('--region') + 1] == 'cn-test'
-assert os.environ['ALIBABA_CLOUD_ACCESS_KEY_ID'] == 'fixture'
-if 'GetCallerIdentity' in args:
+assert 'ALIBABA_CLOUD_ACCESS_KEY_ID' not in os.environ
+if args[2:4] == ['sts', 'GetCallerIdentity']:
     print(json.dumps({'AccountId': '123'}))
-elif 'workspace' in args:
-    last = '--next-token' in args
-    item = {'regionId':'cn-test', 'workspaceName':'demo' if last else 'first'}
-    print(json.dumps({'success':True,'data':{'nextToken':'' if last else 'next','workspaces':[item]}}))
+elif args[2:5] == ['cms2', 'workspace', 'list']:
+    item = {'regionId':'cn-test', 'workspaceName':'demo'}
+    print(json.dumps({'success':True,'data':{'nextToken':'next','workspaces':[item]}}))
 else:
+    assert args[2:6] == ['cms2', 'apm', 'configuration', 'get']
+    assert args[args.index('--workspace') + 1] == 'demo'
     print(os.environ['TEST_RESPONSE'])
 """)
         cli.chmod(0o700)
-        env = dict(os.environ, HOME=str(self.base), PATH=str(self.base) + os.pathsep + os.environ["PATH"],
-                   ALIBABA_CLOUD_CLI_CONFIG_FILE=str(profile), ALIBABA_CLOUD_ACCESS_KEY_ID="ambient",
+        env = dict(HOME=str(self.base), PATH=str(self.base) + os.pathsep + os.environ["PATH"],
+                   MANIFEST=str(manifest), WORKSPACE="demo", ARTIFACTS=str(self.base),
+                   TMPDIR=str(self.base), ALIBABA_CLOUD_ACCESS_KEY_ID="ambient",
                    TEST_RESPONSE=json.dumps({"success": True, "data": self.data}))
 
-        def call(*args):
-            result = subprocess.run(["bash", str(SCRIPTS / "cms.sh"), str(manifest), *args],
-                                    env=env, text=True, capture_output=True, timeout=10)
+        def run_examples():
+            result = subprocess.run(["bash", "-c", "\n".join([setup, listing, preview, stage])],
+                                    cwd=ROOT, env=env, text=True, capture_output=True, timeout=10)
             self.assertNotIn("never-print", result.stdout + result.stderr)
             return result
 
-        result = call("list")
-        self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertEqual([json.loads(line)[0]["workspaceName"] for line in result.stdout.splitlines()],
-                         ["first", "demo"])
-        result = call("prepare", "demo", *self.network)
-        self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertFalse(json.loads(result.stdout)["staged"])
         manifest.write_text(json.dumps(dict(cfg, accountUid="456")))
-        self.assertNotEqual(call("list").returncode, 0)
+        failed = run_examples()
+        self.assertNotEqual(failed.returncode, 0)
+        self.assertIn("account mismatch", failed.stderr)
+        self.assertFalse(failed.stdout)
+        manifest.write_text(json.dumps(cfg))
+        result = run_examples()
+        self.assertEqual(result.returncode, 0, result.stderr)
+        page, preview_json, staged_json = result.stdout.strip().rsplit("\n", 2)
+        self.assertEqual(json.loads(page), {
+            "workspaces": [{"workspaceName": "demo", "regionId": "cn-test"}], "nextToken": "next"})
+        self.assertFalse(json.loads(preview_json)["staged"])
+        self.assertTrue(json.loads(staged_json)["staged"])
 
 
 if __name__ == "__main__":

@@ -14,5 +14,8 @@ names and a network route reachable from each process.
 | AutoWonder control-plane JVM | [Java agent `5.3.0-autowonder`](references/install.md#control-plane-jvm) | Workspace, CMS region, LicenseKey and network strategy |
 | Executor running Qoder CLI | [LoongSuite Pilot and Qoder hooks](references/loongsuite-pilot.md) | AI Coding Agent Trace endpoint, workspace and LicenseKey |
 
+On managed ECS nodes, use the [persistent systemd drop-in](references/install.md#managed-ecs).
+Leave the release unit and application environment unchanged.
+
 For endpoint queries, return only non-secret routing details. Check ingestion
 only on request, using normal task traffic in CMS.

@@ -64,17 +64,13 @@ For more deployment details, see the [community runtime guide](docs/community/RE
 
 ### Alibaba Cloud observability
 
-After deployment, use the [observability skill](skills/integrating-autowonder-with-alibaba-cloud-observability/SKILL.md)
-to integrate the control plane and executors with CloudMonitor 2.0. Try this prompt.
+Use the [observability skill](skills/integrating-autowonder-with-alibaba-cloud-observability/SKILL.md)
+to send AutoWonder control-plane and Qoder CLI traces to CloudMonitor 2.0.
 
 ```text
-Use skills/integrating-autowonder-with-alibaba-cloud-observability/SKILL.md for my existing
-AutoWonder deployment. Resolve the deployment manifest and CMS reporting
-endpoints. Install Java agent 5.3.0-autowonder on the control plane. Use the
-CloudMonitor AI Coding Agent command to install LoongSuite Pilot on each
-executor. Explain restart impact and obtain approval before making changes.
-Roll out one node at a time and verify a real, authorized Qoder CLI task
-from queue to model call in one trace.
+Use skills/integrating-autowonder-with-alibaba-cloud-observability/SKILL.md
+to integrate my existing AutoWonder deployment with CloudMonitor 2.0.
+Explain the restart impact and wait for my approval before making changes.
 ```
 
 ## Collaboration Model

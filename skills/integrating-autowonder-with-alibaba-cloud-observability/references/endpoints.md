@@ -1,8 +1,7 @@
 # Select the CloudMonitor workspace
 
-Use the deployment account verified in [step 1](../SKILL.md#1-locate-both-ends).
-Use Bash with jq and the CMS2 plugin on the operator host. Run the complete
-pipelines with CLI debug off. Keep cloud credentials off the executor.
+Run these Bash commands from the observability skill directory on the operator
+host. Use jq and disable CLI debug output. Keep cloud credentials off the executor.
 
 ```bash
 set +x
@@ -26,14 +25,10 @@ aliyun --profile auto-wonder cms2 apm configuration get \
 ```
 
 Confirm the workspace, region and `Running` status. The query requires
-`cms:GetServiceObservability`. If CMS2 is unavailable, follow the
+`cms:GetServiceObservability`. If the CMS2 plugin is unavailable, use the
 [Java onboarding guide](https://help.aliyun.com/zh/cms/cloudmonitor-2-0/manually-install-agent-for-java-applications)
-in the same workspace. Obtain approval before enabling a billable service.
+to find the same settings in the console.
 
-- **Java** — Use the private route (`INTRANET`) when reachable or an approved
-  public route (`PUBLIC`). For installation, transfer `data.entryPointInfo.authToken`
-  from the full response directly into the protected `ARMS_LICENSE_KEY` setting.
-  Never print the raw response or the key.
-- **Pilot** — Use the [AI Coding Agent installation command](install.md#executor-running-qoder-cli)
-  generated for this workspace and the executor's network. CMS supplies the
-  Trace endpoint and credentials.
+For Java, choose `INTRANET` when reachable or an approved `PUBLIC` route.
+At install time, pass `data.entryPointInfo.authToken` directly to the protected
+`ARMS_LICENSE_KEY` setting. Never print the full response.

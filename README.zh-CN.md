@@ -52,15 +52,11 @@ AutoWonder 源于阿里云内部的 AI 原生工程实践，**推动软件交付
 
 ### 接入阿里云可观测
 
-部署完成后，使用[可观测接入 Skill](skills/integrating-autowonder-with-alibaba-cloud-observability/SKILL.md) 为管控端和执行器接入云监控 2.0。可以将以下提示词交给本地 Agent。
+使用[可观测接入 Skill](skills/integrating-autowonder-with-alibaba-cloud-observability/SKILL.md) 将管控端和 Qoder CLI 的链路数据上报到云监控 2.0。
 
 ```text
-使用 skills/integrating-autowonder-with-alibaba-cloud-observability/SKILL.md，
-为已有的 AutoWonder 部署接入阿里云可观测。沿用部署清单，查询 CMS 工作空间和接入点，
-在管控端接入 5.3.0-autowonder 版 Java 探针。
-在执行器上使用云监控 AI Coding Agent 接入页生成的命令安装 LoongSuite Pilot。
-先说明变更范围和重启影响，经确认后逐台接入。
-用一个获准的真实 Qoder CLI 任务验证从入队到模型调用的同一条 Trace。
+请使用 skills/integrating-autowonder-with-alibaba-cloud-observability/SKILL.md
+为现有的 AutoWonder 部署接入云监控 2.0。先说明重启影响，等我确认后再操作。
 ```
 
 ## 三端协作

@@ -65,12 +65,13 @@ For more deployment details, see the [community runtime guide](docs/community/RE
 ### Alibaba Cloud observability
 
 Use the [observability skill](skills/integrating-autowonder-with-alibaba-cloud-observability/SKILL.md)
-to send AutoWonder control-plane and Qoder CLI traces to CloudMonitor 2.0.
+to connect the AutoWonder control plane or Qoder CLI to CloudMonitor 2.0
+independently, or send traces from both to the same workspace.
 
 ```text
 Use skills/integrating-autowonder-with-alibaba-cloud-observability/SKILL.md
-to integrate my existing AutoWonder deployment with CloudMonitor 2.0.
-Explain the restart impact and wait for my approval before making changes.
+to install the probes and configure CloudMonitor 2.0 reporting endpoints
+for the AutoWonder control plane and Qoder CLI.
 ```
 
 ## Collaboration Model

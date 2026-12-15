@@ -52,11 +52,11 @@ AutoWonder 源于阿里云内部的 AI 原生工程实践，**推动软件交付
 
 ### 接入阿里云可观测
 
-使用[可观测接入 Skill](skills/integrating-autowonder-with-alibaba-cloud-observability/SKILL.md) 将管控端和 Qoder CLI 的链路数据上报到云监控 2.0。
+使用[可观测接入 Skill](skills/integrating-autowonder-with-alibaba-cloud-observability/SKILL.md) 可为 AutoWonder 管控端或 Qoder CLI 单独接入云监控 2.0，也可以将两端的链路数据上报到同一个工作空间。
 
 ```text
 请使用 skills/integrating-autowonder-with-alibaba-cloud-observability/SKILL.md
-为现有的 AutoWonder 部署接入云监控 2.0。先说明重启影响，等我确认后再操作。
+为 AutoWonder 管控端和 Qoder CLI 安装探针，配置云监控 2.0 上报点。
 ```
 
 ## 三端协作

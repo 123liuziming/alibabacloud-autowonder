@@ -451,7 +451,7 @@ state while destruction is failed or uncertain.
 
 ## Reference Routing
 
-Read only what the mode or current failure needs. For CloudMonitor onboarding after deployment, use the [observability skill](../integrating-autowonder-with-alibaba-cloud-observability/SKILL.md).
+Read only what the mode or current failure needs. For CloudMonitor probes and reporting endpoints, use the [observability skill](../integrating-autowonder-with-alibaba-cloud-observability/SKILL.md).
 
 | Need | Reference |
 | --- | --- |

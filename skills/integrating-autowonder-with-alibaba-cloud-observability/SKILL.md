@@ -12,7 +12,7 @@ names and a network route reachable from each process.
 | Component | Probe and installation | Reporting settings |
 | --- | --- | --- |
 | AutoWonder control-plane JVM | [Java agent `5.3.0-autowonder`](references/install.md#control-plane-jvm) | Workspace, CMS region, LicenseKey and network strategy |
-| Executor running Qoder CLI | [LoongSuite Pilot and Qoder hooks](references/install.md#qoder-cli) | AI Coding Agent Trace endpoint, workspace and LicenseKey |
+| Executor running Qoder CLI | [LoongSuite Pilot and Qoder hooks](references/loongsuite-pilot.md) | AI Coding Agent Trace endpoint, workspace and LicenseKey |
 
 For endpoint queries, return only non-secret routing details. Check ingestion
 only on request, using normal task traffic in CMS.

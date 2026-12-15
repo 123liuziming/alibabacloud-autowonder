@@ -6,7 +6,7 @@ Open **接入中心** and choose the integration for the process that sends trac
 | Integration | Values to use |
 | --- | --- |
 | [Java 应用监控 → 手动安装](https://help.aliyun.com/zh/cms/cloudmonitor-2-0/manually-install-agent-for-java-applications) | Use the workspace name, its region ID and its Java LicenseKey. The agent resolves the collector from these settings and the JVM's network strategy. |
-| [AI Coding Agent](https://help.aliyun.com/zh/cms/cloudmonitor-2-0/ai-application-access-ai-coding-agent/) | Select the executor's OS and network. Use the generated Trace Endpoint, Trace Workspace and Trace LicenseKey together. Copy the complete Trace Endpoint unchanged. |
+| [AI Coding Agent](loongsuite-pilot.md#reporting-settings) | Select the executor's OS and network. Use the generated Trace Endpoint, Trace Workspace and Trace LicenseKey together. Copy the complete Trace Endpoint unchanged. |
 
 Choose the private route where reachable and an approved public route otherwise.
 The CMS region can differ from the host region. A Java collector domain alone

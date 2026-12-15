@@ -40,38 +40,5 @@ for explicit relationships.
 
 ## Qoder CLI
 
-1. Install [LoongSuite Pilot](https://help.aliyun.com/zh/cms/cloudmonitor-2-0/ai-application-access-ai-coding-agent/)
-   where Qoder CLI runs. Use the same OS user, `HOME` and any custom
-   `QODER_CONFIG_DIR`. Enable Trace in the generated [AI Coding Agent](endpoints.md)
-   command. For a dedicated trace-only executor on Linux or macOS, use
-   `--collect-trace true --collect-log false`. Run the command privately with
-   history and tracing disabled. Select **Qoder** (`qoder`) for hook installation.
-2. Keep the generated Trace settings. On Linux and macOS the installer maps
-   `--cms-endpoint`, `--cms-workspace` and `--cms-license-key` to the `cms` fields
-   below. Merge the example into `~/.loongsuite-pilot/config.json` with the
-   actual values. Preserve shared collection policies and other agents'
-   destinations. Use a distinct service prefix.
-
-   ```json
-   {
-     "collectTrace": true,
-     "cms": {
-       "endpoint": "<TRACE_ENDPOINT>",
-       "workspace": "<WORKSPACE>",
-       "licenseKey": "<TRACE_LICENSE_KEY>"
-     },
-     "serviceNamePrefix": "autowonder-executor",
-     "upstreamLink": { "enabled": true },
-     "agents": { "qoder": { "captureMessageContent": false } },
-     "otlpTrace": { "captureMessageContent": false, "debug": false }
-   }
-   ```
-
-3. Apply changes to a running host collector with `loongsuite-pilot restart`.
-   In containers, mount the protected configuration at runtime and install
-   hooks before launching Qoder CLI.
-
-For linked traces, use a Pilot collector and hooks with
-[JSON task attribute support](https://github.com/alibaba/loongsuite-pilot/pull/771).
-AutoWonder Runtime passes `TRACEPARENT` and `LOONGSUITE_PILOT_SPAN_ATTRIBUTES`
-per dispatch through `AGENT_ENVIRONMENT_VARIABLES_V1`. Never set them globally.
+Use the [local LoongSuite Pilot guide](loongsuite-pilot.md) for installation,
+CMS settings, Qoder hooks and trace checks on the executor.

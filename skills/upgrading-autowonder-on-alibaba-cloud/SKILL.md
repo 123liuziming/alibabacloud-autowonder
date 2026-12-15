@@ -307,12 +307,10 @@ a reason to discard the original same-plan backup. Staging and rollback
 require backup coverage of every target, bound to the current plan. Rollback
 also checks the recorded archive SHA-256 before restoring any files.
 
-For nodes with `/etc/systemd/system/autowonder.service.d/90-observability.conf`,
-preserve the drop-in, `/etc/autowonder/observability.env` and `/opt/ArmsAgent`
-in place through staging and rollback. They are outside the release backup.
-Before staging, check that the referenced files exist and the candidate does
-not redefine probe variables or load the agent twice. After each restart,
-confirm the JVM loaded the agent without printing environment values.
+On instrumented nodes, keep `autowonder.service.d/90-observability.conf`,
+`/etc/autowonder/observability.env` and `/opt/ArmsAgent` through upgrades and
+rollbacks. Before each restart, merge the target release's `JAVA_TOOL_OPTIONS`
+with the probe options once in `observability.env`. Keep the managed files intact.
 
 The planner creates an independent protected candidate by default and records
 `localContext.candidateEnvFile`; use that path for runtime-config and staging.

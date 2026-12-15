@@ -400,14 +400,14 @@ it first. A changed resource/database boundary, additional cloud operation or
 rollback requires a revised plan and explicit confirmation; local compatibility
 repairs alone do not require another confirmation.
 
-Inspect the manifest and protected environment file before upgrading. ECS instance IDs
-are required for inventory, staging and activation. Database connection information
-is needed only for DDL or DML. If available, present them for user confirmation
-without asking again. Show only a sanitized database summary and credential source.
-Otherwise request only the missing values together and wait for confirmation.
-Preserve any `autowonder.service.d/90-observability.conf`, `/etc/autowonder/observability.env`
-and `/opt/ArmsAgent` through upgrade and rollback. Check for conflicting JVM
-options before staging and confirm agent startup after each restart.
+Before upgrade work, inspect the current context, manifest, and protected
+environment file for prerequisites. ECS instance IDs are required before remote
+inventory, staging, or activation. Database connection information is required
+only when the change plan contains DDL or DML. When these values already exist,
+present them for user confirmation without asking for them again; show only a
+sanitized database summary and the credential source, never the password. When
+the context is incomplete, request only the missing values in one consolidated
+question and wait for confirmation before any dependent operation. For instrumented nodes, preserve the [observability files](../integrating-autowonder-with-alibaba-cloud-observability/references/install.md#managed-ecs) and re-merge any changed `JAVA_TOOL_OPTIONS` before restarting on upgrade or rollback.
 
 Read `references/upgrade-runbook.md` before any upgrade mutation. Reconcile the
 manifest commit, local source commit, and `/opt/autowonder/current` on every ECS
@@ -451,7 +451,7 @@ state while destruction is failed or uncertain.
 
 ## Reference Routing
 
-Read only what the mode or current failure needs. For CloudMonitor probes and reporting endpoints, use the [observability skill](../integrating-autowonder-with-alibaba-cloud-observability/SKILL.md).
+Read only what the mode or current failure needs:
 
 | Need | Reference |
 | --- | --- |

@@ -25,15 +25,15 @@ Never adjust a checkpoint to match a manual edit.
    ARMS_APP_NAME=autowonder-control
    ARMS_REGION_ID=<CMS_REGION>
    ARMS_LICENSE_KEY=<JAVA_LICENSE_KEY>
-   JDK_JAVA_OPTIONS="-javaagent:/opt/ArmsAgent/aliyun-java-agent.jar -Dotel.instrumentation.autowonder.enabled=true -Darms.workspace=<WORKSPACE> -Dprofiler.network.strategy=<INTRANET_OR_PUBLIC> -Dapsara.apm.collector.secure_transport_enabled=true -Dapsara.apm.collector.force_use_one_endpoint=true"
+   JAVA_TOOL_OPTIONS="-javaagent:/opt/ArmsAgent/aliyun-java-agent.jar -Dotel.instrumentation.autowonder.enabled=true -Darms.workspace=<WORKSPACE> -Dprofiler.network.strategy=<INTRANET_OR_PUBLIC> -Dapsara.apm.collector.secure_transport_enabled=true -Dapsara.apm.collector.force_use_one_endpoint=true"
    ```
 
-   Java 21 reads this alongside existing `JAVA_TOOL_OPTIONS`. If the service
-   already sets `JDK_JAVA_OPTIONS`, use `JAVA_TOOL_OPTIONS` here only if free.
-   Resolve conflicting settings at their source before restarting. systemd
-   replaces duplicate variables and does not expand `$JAVA_TOOL_OPTIONS`
-   inside an environment file. Update the same files on repeat
-   installs. Keep exactly one ARMS agent.
+   The example assumes empty `JAVA_TOOL_OPTIONS`. If the service already sets
+   it, preserve its existing options and append the probe options once. Write
+   the complete merged value here. systemd replaces earlier assignments and
+   does not expand `$JAVA_TOOL_OPTIONS` inside an environment file. On reinstall,
+   upgrade or rollback, rebuild from the target service settings excluding this
+   drop-in. Keep a single ARMS agent and leave other JVM options intact.
 
 2. Create `/etc/systemd/system/autowonder.service.d/90-observability.conf`
    (root-owned, mode `0644`), leaving other drop-ins intact.

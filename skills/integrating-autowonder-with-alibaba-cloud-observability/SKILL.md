@@ -34,26 +34,15 @@ Terraform, database schema, business SLS settings and executor credentials alone
 
 ## 2. Get the CMS reporting settings
 
-Use the deployment account. Follow [the CLI examples](references/endpoints.md)
-to select the CMS workspace and its region with
-`aliyun --profile auto-wonder cms2 workspace list`. Query that region with
-`aliyun --profile auto-wonder cms2 apm configuration get`. Choose the reporting
-network separately for each host using its actual connectivity and policy.
-The response includes a LicenseKey. Use `jq` to show only non-secret fields
-during discovery and write credentials directly to protected files during
-installation. Keep the raw response out of the conversation.
+[Select the CMS workspace](references/endpoints.md) and use it for both
+services. Choose a reachable reporting route for each host independently.
 
-The control plane requires **Java agent `5.3.0-autowonder`**
-([download ArmsAgent.zip](https://arms-apm-cn-beijing.oss-cn-beijing.aliyuncs.com/5.3.0-autowonder/ArmsAgent.zip)).
-This build includes AutoWonder dispatch tracing. If the package is unavailable,
-report the missing version and wait for publication. Do not substitute the
-default agent from the CMS wizard. The download region is independent of the
-CMS workspace region.
-
-Install open-source LoongSuite Pilot for Qoder CLI tracing. Use a Runtime supporting
-`AGENT_ENVIRONMENT_VARIABLES_V1` and a Pilot release that supports upstream
-linking and JSON in `LOONGSUITE_PILOT_SPAN_ATTRIBUTES`
-([reference change](https://github.com/alibaba/loongsuite-pilot/pull/771)).
+- **Executor** — Follow the [CloudMonitor 2.0 AI Coding Agent guide](https://help.aliyun.com/zh/cms/cloudmonitor-2-0/ai-application-access-ai-coding-agent/)
+  to install LoongSuite Pilot for Qoder CLI using the console-generated command.
+- **Control plane** — Use [Java agent `5.3.0-autowonder`](https://arms-apm-cn-beijing.oss-cn-beijing.aliyuncs.com/5.3.0-autowonder/ArmsAgent.zip)
+  with built-in dispatch tracing. If the package is unavailable, report the
+  missing version before making changes. The download region is independent
+  of the CMS workspace region.
 
 ## 3. Apply only the approved changes
 
@@ -69,8 +58,8 @@ Use the existing deployment's Cloud Assistant and secret distribution procedures
 for ECS. Install or upgrade Pilot and its hooks under the executor identity
 before enabling the Java agent. Apply a canary first, then each remaining
 node individually.
-Keep credentials out of Git, manifests, shell history, process arguments,
-Cloud Assistant content/output and evidence. Preserve existing agents and settings.
+Keep credentials and generated commands out of Git, manifests, shell history,
+Cloud Assistant content/output and reports. Preserve existing agents and settings.
 Use distinct service names for the control plane and CLI in one workspace.
 
 ## 4. Verify the result
@@ -85,9 +74,12 @@ trace and compare raw span IDs and attributes.
 - Find the successful `autowonder.dispatch` and the CLI
   `enter_ai_application_system` on the **same trace ID**. The CLI entry's
   parent span ID must equal the successful dispatch span ID. Check
-  `invoke_agent qoder-cli`, model/tool calls when present and matching
-  `gen_ai.task.id`. A green health endpoint or identical task IDs alone do
-  not prove trace continuity.
+  `invoke_agent qoder-cli` and model/tool calls when present.
+- Verify task attributes separately on both sides. For a work item,
+  `gen_ai.task.id` identifies the dispatch and `gen_ai.task.main_task.id` the
+  work item. Check `gen_ai.task.reference_task_ids` on an explicit handoff.
+  If only the CLI attributes are missing, check the installed Pilot hooks'
+  [JSON support](references/install.md#executor-running-qoder-cli).
 - On retries, use `autowonder.dispatch.id` to pick the successful attempt.
   If CLI spans are missing, check the executor's Pilot process and Qoder Stop
   hook. If traces split, check upstream linking and the presence of

@@ -1,22 +1,59 @@
 # Install and roll back
 
-Use the [CMS settings](endpoints.md) to configure **Java agent
-`5.3.0-autowonder`** and open-source Pilot. The agent includes the
-AutoWonder module. Use the following OSS object for this version.
+Confirm the [Java agent `5.3.0-autowonder` package](https://arms-apm-cn-beijing.oss-cn-beijing.aliyuncs.com/5.3.0-autowonder/ArmsAgent.zip)
+is available before making changes. Install or update Pilot and its hooks first.
 
-```text
-http://arms-apm-cn-beijing.oss-cn-beijing.aliyuncs.com/5.3.0-autowonder/ArmsAgent.zip
-```
+## Executor running Qoder CLI
 
-[Download ArmsAgent.zip over HTTPS](https://arms-apm-cn-beijing.oss-cn-beijing.aliyuncs.com/5.3.0-autowonder/ArmsAgent.zip).
-If the package has not been published, stop before changing the deployment.
-Use the region returned by CMS for reporting regardless of the OSS bucket location.
+Follow the [CloudMonitor 2.0 AI Coding Agent guide](https://help.aliyun.com/zh/cms/cloudmonitor-2-0/ai-application-access-ai-coding-agent/)
+on the machine that launches Qoder CLI. Use the executor's OS user, `HOME` and
+Qoder configuration directory. Confirm that Qoder CLI is installed, signed in
+and has created its settings. Back up existing Pilot configuration and hooks.
+Preserve other agents, destinations and update policies on shared installations.
 
-Upgrade the executor's Pilot collector and hooks before rolling out the Java
-agent. Each dispatch supplies its parent in `TRACEPARENT` and merges task
-fields into `LOONGSUITE_PILOT_SPAN_ATTRIBUTES` as JSON. This preserves commas
-in names and the order of reference arrays. Pilot still accepts existing
-`key=value,key=value` callers. Never set these variables globally.
+In the [selected workspace](endpoints.md), open **AI Coding Agent** in
+CloudMonitor 2.0 and initialize the approved resources.
+
+For **containers and Kubernetes**, follow the container section of the guide.
+Mount the runtime settings, inject hooks before launching Qoder and check
+`loongsuite-pilot hook status --agents qoder --json` inside the workload.
+Apply the upstream and privacy settings below through the mounted config.
+
+For **host installations** follow these steps.
+
+1. Copy the console-generated installation command for the executor's OS.
+   Use a private terminal with history and tracing disabled. The LicenseKey
+   can be visible in process arguments. Keep the command out of chat and logs.
+2. Check that Trace collection is enabled (`--collect-trace true` on Linux/macOS).
+   Keep the generated CMS endpoint, workspace and LicenseKey together. Use a
+   service name prefix distinct from the control plane. For a dedicated
+   trace-only executor, set `--collect-log false`. Enable SLS log collection
+   only when approved, using the supplied SLS settings.
+3. Run the command and select **Qoder** (`qoder`). The host installer deploys
+   hooks and starts Pilot. Before resuming tasks, merge the following settings
+   into the executor's `~/.loongsuite-pilot/config.json` for upstream linking
+   and content privacy. Preserve the generated CMS settings and check for
+   `LOONGSUITE_PILOT_*` environment overrides.
+
+   ```json
+   {
+     "upstreamLink": { "enabled": true },
+     "agents": { "qoder": { "captureMessageContent": false } },
+     "otlpTrace": { "captureMessageContent": false, "debug": false }
+   }
+   ```
+
+4. Run `loongsuite-pilot restart`, then `loongsuite-pilot status` and
+   `loongsuite-pilot info`. Confirm the Pilot Stop hook in Qoder's effective
+   settings, especially with a custom `QODER_CONFIG_DIR`. Use a fresh session.
+
+**AutoWonder compatibility.** The Runtime must support
+`AGENT_ENVIRONMENT_VARIABLES_V1`. Each dispatch supplies `TRACEPARENT` for
+trace linking and JSON in `LOONGSUITE_PILOT_SPAN_ATTRIBUTES` for task fields.
+Keep both scoped to that dispatch. The Qoder hook in Pilot 1.23.0 reads only
+comma-separated `key=value` pairs. A trace can link while CLI task fields are
+missing. Verify [JSON support](https://github.com/alibaba/loongsuite-pilot/pull/771)
+in the installed collector and hooks before reporting full coverage.
 
 ## Control plane on ECS
 
@@ -28,29 +65,33 @@ release symlink and the deployment-owned environment file. If the service
 is managed differently, apply equivalent settings through its owner.
 
 1. Extract the full `5.3.0-autowonder` distribution into a new directory.
-   The [configuration example](endpoints.md) uses
-   `/opt/autowonder-observability/agent/aliyun-java-agent.jar`. Adapt
-   `-javaagent` to the actual entry JAR path in the extracted package.
-   Keep `-Dotel.instrumentation.autowonder.enabled=true`. Remove any previous
-   standalone AutoWonder extension from the JVM options to avoid loading the
-   module twice. Preserve unrelated extensions.
+   Point `-javaagent` at the extracted entry JAR. The module is built in.
+   Remove any previous standalone AutoWonder extension to avoid loading it
+   twice. Preserve unrelated extensions.
 2. Keep code root-owned and readable by the service account. Respect
    `ProtectSystem=strict` and `ProtectHome=true`. Route agent logs to an
    approved writable directory under `/var/lib/autowonder` and configure rotation.
-3. Back up the files being changed, retaining owner, mode and absence. Merge
-   existing `JAVA_TOOL_OPTIONS` and resource attributes into
-   `control.env`. systemd does not expand shell references inside EnvironmentFile
-   values. Keep the LicenseKey in `ARMS_LICENSE_KEY` and out of JVM options,
-   which the JVM can echo.
-4. Transfer the reviewed file to `/etc/autowonder/observability.env` as
+3. Back up the affected files, retaining owner, mode and absence. Render
+   this template with the [CMS settings](endpoints.md), actual JAR path and
+   service name. Merge existing JVM options. systemd reads literal values.
+   Keep the LicenseKey out of JVM options, which the JVM can echo.
+
+   ```ini
+   ARMS_APP_NAME=autowonder-control
+   ARMS_REGION_ID=<CMS_REGION>
+   ARMS_LICENSE_KEY=<LicenseKey>
+   JAVA_TOOL_OPTIONS="-javaagent:/opt/autowonder-observability/agent/aliyun-java-agent.jar -Dotel.instrumentation.autowonder.enabled=true -Darms.workspace=<WORKSPACE> -Dprofiler.network.strategy=<INTRANET_OR_PUBLIC> -Dapsara.apm.collector.secure_transport_enabled=true -Dapsara.apm.collector.force_use_one_endpoint=true"
+   ```
+
+4. Transfer the rendered file to `/etc/autowonder/observability.env` as
    root:root 0600. Use a dedicated drop-in at
    `/etc/systemd/system/autowonder.service.d/90-observability.conf`.
    Never source the systemd file in a shell. No application rebuild is required.
 
-```ini
-[Service]
-EnvironmentFile=/etc/autowonder/observability.env
-```
+   ```ini
+   [Service]
+   EnvironmentFile=/etc/autowonder/observability.env
+   ```
 
 5. Use the deployment skill's [rolling procedure](../../deploying-autowonder-on-alibaba-cloud/references/upgrade-runbook.md)
    for traffic drain and re-entry. On the selected node, run via Cloud Assistant
@@ -58,20 +99,20 @@ EnvironmentFile=/etc/autowonder/observability.env
    `/checkpreload.htm` URL using its configured listener and port. Stop on
    failure and restore the canary before touching another node.
 
-```bash
-set -eu
-: "${HEALTH_URL:?Set the local AutoWonder health URL before restarting}"
-systemctl daemon-reload
-systemctl restart autowonder.service
-systemctl is-active --quiet autowonder.service
-for attempt in $(seq 1 30); do
-  if [ "$(curl -fsS --max-time 3 "$HEALTH_URL")" = success ]; then
-    exit 0
-  fi
-  sleep 2
-done
-exit 1
-```
+   ```bash
+   set -eu
+   : "${HEALTH_URL:?Set the local AutoWonder health URL before restarting}"
+   systemctl daemon-reload
+   systemctl restart autowonder.service
+   systemctl is-active --quiet autowonder.service
+   for attempt in $(seq 1 30); do
+     if [ "$(curl -fsS --max-time 3 "$HEALTH_URL")" = success ]; then
+       exit 0
+     fi
+     sleep 2
+   done
+   exit 1
+   ```
 
 Confirm database and Redis connectivity, agent initialization, application
 health and log volume before continuing. Never enable continuous stdout span
@@ -88,74 +129,6 @@ of disabling individual instrumentations such as
 `-Dotel.instrumentation.jdbc.enabled=false` and
 `-Dotel.instrumentation.mybatis.enabled=false` first. These flags affect the
 whole JVM.
-
-## Executor running Qoder CLI
-
-Use the executor's OS identity and data directory. First check
-`qodercli --version` and the login status without exposing the identity.
-Do not install Pilot with sudo under a different HOME. If an existing
-collector serves other agents, keep its other destinations, agent policies,
-service naming and log collection. Inventory environment overrides and
-any generic OTLP destination to avoid duplicate exports.
-
-For a **new** Linux/macOS executor, obtain the [public installer](https://github.com/alibaba/loongsuite-pilot/blob/main/docs/zh-CN/installation.md)
-from the official release channel. Download into a private directory and
-verify the package before executing it. Use an approved version that
-supports the requested coverage. The following assumes a verified installer
-supporting `--no-start` and an explicitly selected published version.
-
-```bash
-bash "$installer" install --version "$pilot_version" --agents qoder \
-  --collect-log false --collect-trace true --no-start
-```
-
-For an approved pre-release, pin its immutable revision. The public Pilot
-repository supports `npm ci`, `npm run build` and
-`bash deploy/package-opensource.sh --skip-build -o /absolute/path/pilot.tar.gz`.
-Build on an isolated host with the project's Node version. For a reviewed
-pre-release, fetch the public [Pilot change](https://github.com/alibaba/loongsuite-pilot/pull/771)
-into a clean checkout, verify its commit against the approved hash, then
-build that exact commit. Verify the archive
-includes the matching hooks and collector, including
-`assets/hooks/shared/resource-context.mjs`, `assets/hooks/shared/qoder-startup.mjs`
-and `dist/index.js` for the reference build. Confirm the installed files
-match after activation. Use the corresponding installer
-with `--package-url` pointing at a verified private distribution instead of
-`--version`. Never put a signed URL or key in installer arguments. For
-Windows or containers, follow the [platform instructions](https://help.aliyun.com/zh/cms/cloudmonitor-2-0/ai-application-access-ai-coding-agent/)
-with equivalent settings. Persist the data directory and hooks across restarts.
-
-For a dedicated Qoder user, securely copy `pilot.patch.json` to the executor.
-Set `patch` to that file and `config` to the effective Pilot configuration,
-normally `$HOME/.loongsuite-pilot/config.json`. Stop the collector before
-editing, preserve a protected backup and merge rather than replacing the
-entire configuration. Review changes to shared settings first. The following
-example assumes a regular existing file owned by this user, with no previous
-CMS or generic OTLP destination.
-
-```bash
-set -eu
-umask 077
-test -f "$config" && test ! -L "$config" || exit 1
-jq -e 'type == "object" and (.cms.endpoint // "") == "" and (.otlpTrace.endpoint // "") == ""' "$config" >/dev/null
-backup=$(mktemp "$config.backup.XXXXXXXX")
-cp "$config" "$backup"
-next=$(mktemp "$config.next.XXXXXXXX")
-trap 'rm -f "$next"' EXIT
-jq -s '.[0] * .[1]' "$config" "$patch" >"$next"
-mv "$next" "$config"
-loongsuite-pilot start
-loongsuite-pilot status
-```
-
-The patch sets `collectTrace`, explicitly supplies the trace project and
-disables message content and debug output. It sets `collectLog=false`
-for this dedicated user. For an existing shared collector merge only the
-approved fields and preserve unrelated settings. A user-level `serviceName`
-applies to all agents. Check inherited `LOONGSUITE_PILOT_*` overrides.
-Keep `upstreamLink.enabled=true` for linked traces. Confirm that the
-effective Qoder settings contain the Pilot Stop hook, including when Runtime
-uses an isolated `QODER_CONFIG_DIR`. Reopen a fresh CLI session.
 
 ## Rollback
 
